@@ -36,6 +36,13 @@ class dashboardController extends Controller
                 $leave_count = count(DB::connection("intra_payroll")->table("tbl_leave_used")->whereRaw("'".date("Y-m-d")."' BETWEEN leave_date_from and leave_date_to and leave_status = 'APPROVED'")->get() );
             }
 
+            // Employees having birthday today
+            $birthdays = DB::connection("intra_payroll")->table("tbl_employee")
+                ->select('id','first_name','last_name','profile_picture','date_of_birth')
+                ->whereNotNull('date_of_birth')
+                ->whereRaw('MONTH(date_of_birth) = ? AND DAY(date_of_birth) = ?', [date('n'), date('j')])
+                ->get();
+
             return view("dashboard.index")
                 ->with("tbl_employee", $tbl_employee)
                 ->with("department", $department)
@@ -44,6 +51,7 @@ class dashboardController extends Controller
                 ->with("payroll_done", $payroll_done)
                 ->with("payroll_processing", $payroll_processing)
                 ->with("logs", $logs)
+                ->with('birthdays', $birthdays)
                 
                 ->with("files", $files)
                 ->with("loans", $loans)
@@ -76,6 +84,56 @@ class dashboardController extends Controller
         public function announcement()
         {
             return view('announcement.announcement');
+        }
+
+        public function staff_file_status(Request $request)
+        {
+            $emp_id = Auth::user()->company['linked_employee']['id'];
+
+            $required = [
+                'Tax Identification Number',
+                'SSS Number',
+                'Pag-IBIG Number',
+                'PhilHealth Number',
+                'NBI Clearance',
+                'Police Clearance',
+                'Barangay Clearance',
+                'Physical exam / Medical',
+                'Drug test',
+                'Government Issued ID'
+            ];
+
+            // load lib_file_type mapping
+            $types = DB::connection('intra_payroll')->table('lib_file_type')->get();
+            $types = json_decode(json_encode($types), true);
+
+            $result = [];
+            foreach ($required as $label) {
+                // find type id by name (case-insensitive)
+                $found = null;
+                foreach ($types as $t) {
+                    if (strtolower($t['name']) == strtolower($label) || strtolower($t['name']) == strtolower(str_replace('1 ', '', $label))) {
+                        $found = $t;
+                        break;
+                    }
+                }
+
+                $has = false;
+                if ($found) {
+                    $count = DB::connection('intra_payroll')->table('tbl_file')
+                        ->where('emp_id', $emp_id)
+                        ->where('id_type', $found['id'])
+                        ->count();
+                    $has = $count > 0;
+                }
+
+                $result[] = [
+                    'label' => $label,
+                    'has_file' => $has
+                ];
+            }
+
+            return response()->json($result);
         }
 
 }

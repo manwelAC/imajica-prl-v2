@@ -16,6 +16,33 @@
     .dz-error-mark{
         display: none;
     }
+    /* Larger check/X for staff documents */
+    #staff_docs_cards .doc-status span{
+        font-size: 1.6rem;
+        font-weight: 700;
+        line-height: 1;
+    }
+    /* Tighter spacing for Today's Birthdays card */
+    #today-birthdays-col { margin-bottom: 0.5rem; }
+    #today-birthdays-col .card { margin-bottom: 0; }
+    #today-birthdays-col .card-body { padding: 0.8rem 1rem; }
+    #today-birthdays-col h5 { margin-bottom: 0.5rem; font-weight:700; }
+    /* Birthday list improvements */
+    .birthday-list { padding: 0; margin: 0; list-style: none; }
+    .birthday-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.25rem; border-bottom: 1px solid rgba(0,0,0,0.04); }
+    .birthday-item:last-child { border-bottom: none; }
+    .birthday-avatar { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#f1f5f9; color:#111827; font-weight:700; font-size:0.9rem; flex-shrink:0; }
+    .birthday-body { flex:1; min-width:0; }
+    .birthday-name { margin:0; font-size:0.95rem; font-weight:600; color:#111827; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .birthday-date { display:block; color:#6b7280; font-size:0.82rem; }
+    .birthday-badge { background: #ffefc2; color:#92400e; padding: 2px 8px; border-radius: 999px; font-size:0.75rem; font-weight:600; }
+    /* Smaller adjustments for card on small screens */
+    @media (max-width: 575.98px){
+        .birthday-avatar{width:36px;height:36px;font-size:0.85rem}
+        .birthday-name{font-size:0.9rem}
+    }
+    /* Ensure birthdays card uses full column width for larger layouts */
+    #today-birthdays-col .card { width: 100%; }
    
 </style>
 @stop
@@ -45,6 +72,54 @@
             
             
         </div>
+                <!-- Staff Documents Card (visible to staff users only - role_id == 2) -->
+        @if(isset(Auth::user()->role_id) && Auth::user()->role_id == 2)
+        <div class="row mt-3" id="staff_documents_row" style="display:none;">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5>Staff Documents</h5>
+                        <div class="row" id="staff_docs_cards">
+                            <!-- cards inserted by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <div class="row mt-3">
+            <div id="today-birthdays-col" class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5>Today's Birthdays</h5>
+                        <span> </span>
+                        @if(isset($birthdays) && count($birthdays) > 0)
+                            <ul class="birthday-list mb-0">
+                                @foreach($birthdays as $b)
+                                    @php
+                                        $initials = trim(($b->first_name ?? '') . ' ' . ($b->last_name ?? ''));
+                                        $initials = collect(explode(' ', $initials))->map(function($p){ return strtoupper(substr($p,0,1)); })->slice(0,2)->join('');
+                                    @endphp
+                                    <li class="birthday-item">
+                                        <div class="birthday-body">
+                                            <p class="birthday-name">{{ $b->first_name }} {{ $b->last_name }}</p>
+                                            <small class="birthday-date">{{ date('F j', strtotime($b->date_of_birth)) }}</small>
+                                        </div>
+                                        <div>
+                                            <span class="birthday-badge">Today</span>
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @else
+                            <p class="mb-0">No birthdays today.</p>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="row mb-4">
             <div class="col-xl-9 col-sm-12 col-12" id="statistics_container">
                 
@@ -285,7 +360,8 @@
                     </div>
                 </div>
             </div>
-        </div>
+
+
         <div class="row" id="graph_container">
             <div class="col-md-6 ">
                 
@@ -474,7 +550,85 @@
                         dataType: 'json',
                         method: 'POST'
                     });
-            });
+                    });
+
+                    // Staff documents display logic (run after document ready)
+                    (function(){
+                        var role_id = {{ Auth::user()->role_id ?? 0 }};
+                        if(role_id === 2){
+                            var row = document.getElementById('staff_documents_row');
+                            if(row) row.style.display = 'block';
+
+                            var required = [
+                                'Tax Identification Number',
+                                'SSS Number',
+                                'Pag-IBIG Number',
+                                'PhilHealth Number',
+                                'NBI Clearance',
+                                'Police Clearance',
+                                'Barangay Clearance',
+                                'Physical exam / Medical',
+                                'Drug test',
+                                'Government Issued ID'
+                            ];
+
+                            function makeCard(item){
+                                var col = document.createElement('div');
+                                col.className = 'col-xl-3 col-md-4 col-sm-6 mb-2';
+
+                                var card = document.createElement('div');
+                                card.className = 'card';
+                                card.style.minHeight = '70px';
+                                card.style.display = 'flex';
+                                card.style.alignItems = 'center';
+                                card.style.justifyContent = 'space-between';
+                                card.style.padding = '10px';
+
+                                var label = document.createElement('div');
+                                label.innerText = item.label;
+
+                                var icon = document.createElement('div');
+                                icon.className = 'doc-status';
+                                icon.innerHTML = '<span class="text-danger">&times;</span>';
+
+                                card.appendChild(label);
+                                card.appendChild(icon);
+                                col.appendChild(card);
+
+                                return col;
+                            }
+
+                            var container = document.getElementById('staff_docs_cards');
+                            container.innerHTML = '';
+                            required.forEach(function(r){
+                                var card = makeCard({label: r});
+                                container.appendChild(card);
+                            });
+
+                            // fetch status
+                            fetch("{{ route('staff_file_status') }}", {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                                },
+                                body: JSON.stringify({})
+                            }).then(function(res){return res.json();})
+                            .then(function(json){
+                                var cards = container.querySelectorAll('.card');
+                                json.forEach(function(item, idx){
+                                    var icon = cards[idx].querySelector('.doc-status');
+                                    if(item.has_file){
+                                        icon.innerHTML = '<span class="text-success">&#10003;</span>';
+                                    } else {
+                                        icon.innerHTML = '<span class="text-danger">&times;</span>';
+                                    }
+                                });
+                            }).catch(function(err){
+                                console.error(err);
+                            });
+                        }
+                    })();
   
            
     </script>

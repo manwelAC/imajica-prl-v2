@@ -297,7 +297,7 @@
 	</div>
 	<div class="form-container sign-in-container">
 		<form  method="POST" action="{{ route('login') }}">
-            <img width="200px" src="public/upload_images/logo/logs.png" alt="LOGO">
+            <img width="130px" src="public/upload_images/logo/logs.png" alt="LOGO">
 			<h1>Sign in</h1>
 	
                 @csrf

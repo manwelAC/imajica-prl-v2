@@ -28,6 +28,7 @@ Route::post('password-reset', [ForgotPasswordController::class, 'submitResetPass
 Route::get('dashboard', [dashboardController::class, 'dashboard'])->middleware(['auth'])->name('dashboard');
 Route::post('branch_per_emp', [dashboardController::class, 'branch_per_emp'])->middleware(['auth'])->name('branch_per_emp');
 Route::post('count_mwe', [dashboardController::class, 'count_mwe'])->middleware(['auth'])->name('count_mwe');
+Route::post('staff_file_status', [dashboardController::class, 'staff_file_status'])->middleware(['auth'])->name('staff_file_status');
 
 // Applicant Manager Test Results routes
 Route::middleware(['auth'])->group(function () {
